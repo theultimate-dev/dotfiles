@@ -14,29 +14,24 @@ Every daily tool in this repository is delivered via Homebrew:
 - **Editor:** [micro](https://micro-editor.github.io) in the terminal, for quick edits next to a
   running agent.
 - **Desktop app for running agents:** [Herdr](https://herdr.dev), from the `herdr-app` cask.
-- **Coding agent CLIs:** [OpenAI Codex](https://github.com/openai/codex),
-  [Google Antigravity CLI](https://antigravity.google/product/antigravity-cli), and
-  [xAI Grok Build](https://x.ai/build).
+- **Coding agent CLIs:** [OpenAI Codex](https://github.com/openai/codex) and
+  [Google Antigravity CLI](https://antigravity.google/product/antigravity-cli).
 
 This covers tool *installation* only. Configuration placement belongs to `install.sh` and is kept
 strictly separated per `AGENTS.md`. Shell add-ons (Oh My Zsh, plugins) and versioned runtimes
 (asdf, pnpm) will arrive alongside their respective config ports.
 
-### Three intentional deviations from vendor install channels
+### Two intentional deviations from vendor install channels
 
-Most of these vendors document Homebrew as a supported or primary installation channel. Three do
-not:
+Most of these vendors document Homebrew as a supported or primary installation channel. Two do not:
 
 1. **`antigravity-cli` (Google Antigravity CLI):** Vendor documentation promotes an interactive
    curl-to-sh script.
-2. **`grok-build` (xAI Grok Build):** Vendor documentation provides a curl download command for a
-   tarball or standalone binary.
-3. **`herdr-app` (Herdr):** The download page offers a disk image and a curl-to-sh script.
+2. **`herdr-app` (Herdr):** The download page offers a disk image and a curl-to-sh script.
 
-We deliberately install all three via their Homebrew casks (`cask "antigravity-cli"`,
-`cask "grok-build"` and `cask "herdr-app"`). The casks download the vendors' own signed
-artifacts directly from official vendor releases, pinned by cryptographic SHA-256 digests in
-`homebrew-cask`.
+We deliberately install both via their Homebrew casks (`cask "antigravity-cli"` and
+`cask "herdr-app"`). The casks download the vendors' own signed artifacts directly from official
+vendor releases, pinned by cryptographic SHA-256 digests in `homebrew-cask`.
 
 ### Why vendor curl installers were rejected
 
@@ -80,7 +75,7 @@ While the app and CLI casks internally make extensive use of symbolic links, **n
 those links reside in `$HOME`**:
 
 - The applications reside in `/Applications/Ghostty.app` and `/Applications/Herdr.app`.
-- CLI binaries link into `/opt/homebrew/bin/` (e.g., `codex`, `agy`, `grok`, `herdr-app`).
+- CLI binaries link into `/opt/homebrew/bin/` (e.g., `codex`, `agy`, `herdr-app`).
 - Manual pages link into `/opt/homebrew/share/man/`.
 - Shell completions link into Homebrew's shared site-functions (within `/opt/homebrew/share/zsh`).
 - Caskroom versions link under `/opt/homebrew/Caskroom/`.
