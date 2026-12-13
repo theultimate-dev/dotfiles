@@ -7,14 +7,36 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Herdr is now the [desktop app](https://herdr.dev), installed from the `herdr-app` cask, instead of
+  the Herdr TUI from the `herdr` formula. They are separate programs: agents started in one do not
+  appear in the other, and the app does not read the TUI's configuration. The app has the sidebar,
+  sounds and toasts built in and is not configured here. A `Herdr.app` you installed yourself is
+  left alone and reported; `./setup.sh --adopt` hands it to Homebrew. See
+  [ADR 0015](docs/decisions/0015-replace-the-herdr-tui-with-the-desktop-app.md). **Upgrade steps:**
+  run `./setup.sh`.
+- The manual setup is shorter. Step 3 is now the Claude Code notification setting and Ghostty's
+  macOS permission, step 4 is the `agy` collision check, and the Colima step is step 5. The
+  notification guide is now [docs/agent-notifications.md](docs/agent-notifications.md).
+
 ### Removed
 
+- Everything that served only the Herdr TUI: the `herdr` formula, the agent hooks `setup.sh`
+  registered, the herdr-radar plugin, the tracked configuration in `herdr/`, `terminal-notifier`,
+  and Renovate, which only bumped the plugin. The Grok setting that stopped it from firing Claude
+  Code's Herdr hook twice is gone from the manual setup with the hook. **Upgrade steps:** none
+  required. `setup.sh` never uninstalls anything, so all of it stays on a Mac set up earlier;
+  nothing here uses it any more, and removing it is up to you. If you do, the order matters,
+  because the `herdr` command is what undoes the rest: first the hooks, with
+  `herdr integration uninstall` for each agent, then the plugin's font with its `uninstall-font`
+  action and the plugin with `herdr plugin uninstall`, and only then the `herdr` and
+  `terminal-notifier` formulae.
 - Zed and GitHub Copilot CLI. Their casks, and the `font-symbols-only-nerd-font` cask that only
   served Yazi's icons in Zed's terminal, are no longer in the `Brewfile`; `setup.sh` no longer
   registers Herdr's Copilot integration; and the manual setup's step for Yazi icons in Zed is
-  gone, so the Colima step moves up from step 7 to step 6. An existing installation is left alone,
-  because `setup.sh` never uninstalls anything. **Upgrade steps:** none required. To remove them,
-  follow
+  gone. An existing installation is left alone, because `setup.sh` never uninstalls anything.
+  **Upgrade steps:** none required. To remove them, follow
   [Remove Zed and Copilot CLI from an existing installation](docs/manual-setup.md#remove-zed-and-copilot-cli-from-an-existing-installation),
   which also says what the optional `--zap` deletes; skip it for a tool you still use.
 

@@ -1,5 +1,3 @@
-brew "herdr"              # homebrew-core formula; upstream docs have an "Install with Homebrew" section
-brew "terminal-notifier"  # required in practice by docs/herdr-notifications.md
 brew "micro"              # terminal editor for quick edits next to a running agent; upstream README lists brew
 brew "hunk"               # live working-tree diff viewer for agent panes; modem-dev/hunk, NOT hunk.nvim
 brew "gh"                 # GitHub CLI; `gh pr diff N | hunk patch -` is the PR review path, see docs/hunk.md
@@ -24,6 +22,7 @@ brew "docker-compose"     # `docker compose` plugin; found through cliPluginsExt
 brew "docker-buildx"      # BuildKit builder plugin; without it `docker build` uses the deprecated legacy builder
 
 cask "ghostty"
+cask "herdr-app"          # Herdr, the desktop app. NOT brew "herdr" — that is the separate terminal (TUI) program
 
 cask "codex"              # OpenAI Codex CLI. NOT cask "codex-app" (discontinued upstream)
 cask "antigravity-cli"    # the `agy` CLI. NOT cask "antigravity" (app) or "antigravity-ide"

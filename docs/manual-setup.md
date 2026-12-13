@@ -15,30 +15,23 @@ expands it for you.
 macOS only. Git push defaults additionally need **git 2.37 or newer** — check with `git --version`,
 because on older git the settings `install.sh` activates are silently inert.
 
-**What gets written.** Five files outside this repo by hand, and nothing else. No step creates a
-symlink, and no step overwrites a file holding settings of yours — step 3 replaces Herdr's config
-only while it holds nothing but the `onboarding = false` Herdr's first run writes:
+**What gets written.** Two files outside this repo by hand, and nothing else. No step creates a
+symlink, and no step overwrites a file holding settings of yours:
 
 | Path | Step | Action | Present today? |
 |---|---|---|---|
-| `~/.config/herdr/config.toml` | 3 | copied from `herdr/`, or merged | absent until Herdr first runs |
-| `~/.config/herdr/plugins/config/hhdebb.herdr-radar/config.toml` | 3 | copied from `herdr/`, or merged | absent until you save herdr-radar's settings |
 | `~/.claude/settings.json` | 3 | one key added | present if Claude Code is installed |
-| `~/.grok/config.toml` | 5 | edited only if the collision fires | conditional |
-| `~/.docker/config.json` | 6 | one key added; Colima then sets the current context, defined in `~/.docker/contexts/` | absent until Docker or Colima first runs |
+| `~/.docker/config.json` | 5 | one key added; Colima then sets the current context, defined in `~/.docker/contexts/` | absent until Docker or Colima first runs |
 
 `install.sh` in step 1 additionally writes three managed blocks — the include stubs
 `~/.config/git/config` and `~/.config/ghostty/config.ghostty`, and an `export` of `YAZI_CONFIG_HOME`
 in `~/.zshenv` — and one whole file, `~/.config/hunk/config.toml`, which it owns outright because
 hunk has no include mechanism to hook into. It takes its own backups before touching any of them.
 Steps 1 and 2 also install software and write credentials, but only into each tool's own
-configuration directory. The one exception is the Herdr plugin `setup.sh` installs: it copies its
-icon font into `~/Library/Fonts` and appends a block of its own, fenced by `herdr-radar` markers,
-to each Ghostty config file that already exists, `~/.config/ghostty/config.ghostty` among them —
-see [Herdr plugins](agent-tooling.md#herdr-plugins) for the full list and the `./install.sh
---check` warning it can cause. Step 6 creates Colima's VM in Colima's own `~/.colima` and caches
-its image in `~/Library/Caches/colima`. Steps 2 and 4 are interactive — a browser login, a
-settings pane — and have no terminal equivalent.
+configuration directory. The Herdr app keeps its own files in `~/.config/herdr-app` and links its
+commands into `~/.local/bin` when it starts. Step 5 creates Colima's VM in Colima's own `~/.colima`
+and caches its image in `~/Library/Caches/colima`. Step 2 and part of step 3 are interactive — a
+browser login, a settings pane — and have no terminal equivalent.
 
 **Snapshot.** Do this once, before step 1. It is the difference between "I changed something" and
 "I can put it back":
@@ -46,10 +39,8 @@ settings pane — and have no terminal equivalent.
 ```sh
 mkdir -p ~/.dotfiles-backup
 
-for f in ~/.config/herdr/config.toml ~/.claude/settings.json ~/.grok/config.toml \
-         ~/.config/ghostty/config.ghostty ~/.zshenv \
-         ~/.config/hunk/config.toml ~/.docker/config.json \
-         ~/.config/herdr/plugins/config/hhdebb.herdr-radar/config.toml; do
+for f in ~/.claude/settings.json ~/.config/ghostty/config.ghostty ~/.zshenv \
+         ~/.config/hunk/config.toml ~/.docker/config.json; do
   if [ -e "$f" ]; then
     cp -p "$f" ~/.dotfiles-backup/"$(printf '%s' "${f#$HOME/.}" | tr / -)"
     echo "saved:  $f"
@@ -81,21 +72,19 @@ known-good state than from a half-applied one.
 the file outright if the loop above reported it absent. Each step below names its own.
 
 **Order.** Steps 1 and 2 run in sequence — you cannot log in to a tool that is not installed yet.
-Steps 3 to 6 are independent of each other and of the first two: run them in any order, or skip
-the ones you do not want. (Steps 3, 5 and 6 configure tools that step 1 installs; if you skipped
-step 1 there is simply nothing there to configure.)
+Steps 3 to 5 are independent of each other and of the first two: run them in any order, or skip
+the ones you do not want. (They configure tools that steps 1 and 2 install; if you skipped those
+there is simply nothing there to configure.)
 
 ---
 
 ## 1. Install the tools and place configs
 
-**What you get.** Homebrew plus every tool the rest of this guide configures — Ghostty, Herdr,
-`terminal-notifier`, Yazi with Leaf and the tools its previews run through, Colima with the Docker
-CLI and its Compose and Buildx plugins, and the coding agent CLIs — installed and on `$PATH`, with
-Herdr's session-identity integration registered for each agent whose config directory already
-exists, the Herdr plugins pinned in `herdr/plugins.txt` installed at their pinned release, Yazi's
-two plugins restored from the tracked lockfile, and the git and Ghostty include stubs plus the
-`YAZI_CONFIG_HOME` export in `~/.zshenv` placed atomically via `./install.sh`. Open a new shell
+**What you get.** Homebrew plus every tool the rest of this guide configures — Ghostty, the Herdr
+desktop app, Yazi with Leaf and the tools its previews run through, Colima with the Docker CLI and
+its Compose and Buildx plugins, and the coding agent CLIs — installed, Yazi's two plugins restored
+from the tracked lockfile, and the git and Ghostty include stubs plus the `YAZI_CONFIG_HOME` export
+in `~/.zshenv` placed atomically via `./install.sh`. Open a new shell
 afterwards, or run `source ~/.zshenv; rehash` in this one: `~/.zshenv` is read at shell start, so
 a Yazi started from the shell that ran the installer does not see the export, and inside this repo
 that same shell's stale command hash plus zsh's `auto_cd` turn a bare `yazi` into `cd yazi/` — see
@@ -109,13 +98,12 @@ cd <repo>
 ./install.sh
 ```
 
-Re-running is safe and convergent: `setup.sh` upgrades what Homebrew manages, leaves applications
-you had installed by hand alone, skips integrations already marked current, and leaves a Herdr
-plugin alone once it is at its pinned commit. `install.sh`
-verifies and maintains native include stubs without touching existing user configurations.
+Re-running is safe and convergent: `setup.sh` upgrades what Homebrew manages and leaves
+applications you had installed by hand alone. `install.sh` verifies and maintains native include
+stubs without touching existing user configurations.
 
-**Already have Ghostty in `/Applications`?** `setup.sh` lists an app it did not install, leaves
-it alone, and installs everything else. To hand it over to Homebrew:
+**Already have Ghostty or Herdr in `/Applications`?** `setup.sh` lists an app it did not install,
+leaves it alone, and installs everything else. To hand such apps over to Homebrew:
 
 ```sh
 ./setup.sh --adopt
@@ -152,7 +140,7 @@ wrote. Then, in any git repository with an uncommitted change, `yazi` shows a ma
 changed file, hovering a `.md` file renders it in the preview pane, and Enter on it opens Leaf.
 
 An app `setup.sh` skipped shows up in the first check as missing until you adopt it. That is the
-expected state, not drift. After `--adopt`, `brew list --cask ghostty` names it.
+expected state, not drift. After `--adopt`, `brew list --cask` names it.
 
 **Undo.** Not `brew bundle cleanup` — that removes what is *not* in the `Brewfile`. Uninstall per
 entry instead, and remove Homebrew itself only with its own uninstaller:
@@ -161,17 +149,12 @@ entry instead, and remove Homebrew itself only with its own uninstaller:
 brew bundle list --all --file=<repo>/Brewfile   # everything setup.sh installed
 brew uninstall --cask ghostty                   # ...one entry at a time
 brew uninstall yazi leaf-markdown-viewer         # ...Yazi and its reader likewise
-herdr integration uninstall claude              # ...and any integration it registered
-herdr plugin action invoke hhdebb.herdr-radar.uninstall-font   # the plugin's font and Ghostty block
-herdr plugin uninstall hhdebb.herdr-radar       # ...and the plugin itself
 cp -p ~/.dotfiles-backup/zshenv ~/.zshenv       # the ~/.zshenv from before the export block
 ```
 
-Run the `herdr` lines while Herdr is still installed, and after the undo of
-[step 3](#3-configure-herdr) if you did that step: the plugin has to take its blocks out of Herdr's
-config before it goes. If `~/.zshenv` did not exist before, delete it instead of restoring it; the
-snapshot loop above reported which. Yazi's plugin code is inside the repo under `yazi/plugins/`,
-untracked, and goes away with the clone.
+If `~/.zshenv` did not exist before, delete it instead of restoring it; the snapshot loop above
+reported which. Yazi's plugin code is inside the repo under `yazi/plugins/`, untracked, and goes
+away with the clone.
 
 Adoption has no undo that keeps the app: `brew uninstall --cask ghostty` removes the bundle
 Homebrew took over. To have it outside Homebrew again, reinstall it from the vendor's download.
@@ -229,7 +212,7 @@ per-entry uninstall procedure above with the `leaf-markdown-viewer` formula.
 ### Remove Zed and Copilot CLI from an existing installation
 
 Zed, GitHub Copilot CLI and the `font-symbols-only-nerd-font` cask are no longer in the `Brewfile`,
-and `setup.sh` no longer registers Herdr's Copilot integration. `setup.sh` never uninstalls
+and `setup.sh` no longer registers the Herdr TUI's Copilot integration. `setup.sh` never uninstalls
 anything, so an installation made before that change keeps all three, and the integration, until
 you remove them here. This is optional: skip it, or any part of it, for a tool you still use.
 Nothing else in this guide depends on them being gone.
@@ -246,8 +229,9 @@ type `/logout`, then quit. macOS keeps that credential in the Keychain, under th
 `copilot-cli`, and no uninstall below touches it. Signing out removes only the local token; to end
 the authorization itself, revoke it at GitHub as well.
 
-Then Herdr's Copilot integration, while Herdr is installed and `~/.copilot` still exists, because
-the hook it removes lives in that directory:
+Then the Copilot integration of the Herdr TUI, if you still have that program: do it while
+`~/.copilot` still exists, because the hook it removes lives in that directory. The Herdr desktop
+app has no such integration, so skip every `herdr` line here if it is the only Herdr you run:
 
 ```sh
 herdr integration uninstall copilot
@@ -357,89 +341,15 @@ and no identity at all — see [Public-repo hygiene](../AGENTS.md#public-repo-hy
 
 ---
 
-## 3. Configure Herdr
+## 3. Turn on agent notifications
 
-**What you get.** Herdr set up from this repo's `herdr/` directory. A macOS notification when an
-agent in any Herdr pane finishes or needs input, carrying your terminal's icon, with a click that
-raises the terminal and `prefix+g` that jumps to the pane behind it; step 4 is what makes it stay
-on screen. And [herdr-radar](https://github.com/hhdebb/herdr-radar), the plugin step 1 installed,
-drawing the sidebar's Agents list: who is working and who is waiting on you, grouped by project,
-with `prefix+a` flipping its order and `prefix+comma` opening its settings.
+**What you get.** Claude Code tells you when it finishes or needs input, wherever it runs. In
+Ghostty that is a macOS notification that stays on screen until you dismiss it instead of leaving
+after a few seconds. The Herdr app plays its own sounds and shows its own toasts, and needs no
+setup here; its switches are in Herdr's Settings → Alerts.
 
-**Do this.** Four parts, from the repository root, with Herdr running. No script does this for
-you: Herdr's config file is also written by Herdr itself and by herdr-radar, so the repo's copy is
-copied only where there is nothing to keep, and merged everywhere else. The prompt after the four
-parts hands the same work to a coding agent.
-
-First, Herdr's own configuration. This copies `herdr/config.toml` only onto a Mac where Herdr has
-no configuration yet, or none beyond the `onboarding = false` its first run writes; anywhere else
-it changes nothing and says so:
-
-```sh
-cd <repo>
-mkdir -p ~/.config/herdr
-if [ ! -e ~/.config/herdr/config.toml ] ||
-   [ "$(grep -Ev '^[[:space:]]*(#|$)' ~/.config/herdr/config.toml)" = 'onboarding = false' ]; then
-  cp herdr/config.toml ~/.config/herdr/config.toml && echo "copied"
-else
-  echo "~/.config/herdr/config.toml holds settings of its own: merge by hand"
-fi
-herdr config check
-```
-
-To merge by hand, bring every table of `herdr/config.toml` across and keep everything of your own:
-
-- **Edit a table that already exists in place** instead of adding it again: TOML rejects a table
-  defined twice, and `herdr config check` is where you find out.
-- **Keep `[ui]` as a header line of its own**, even with no keys under it. herdr-radar writes its
-  tab-bar block directly below that line, and without it configures nothing at all.
-- **Leave herdr-radar's parts alone:** every line from a `# >>> herdr-radar … block` marker to its
-  `# <<< herdr-radar … block`, and `name` and `auto_switch` under `[theme]`.
-- **Never add** `tab_bar_right`, `tab_bar_right_separator`, `[theme.custom]` or any
-  `[ui.sidebar.…]` table. The plugin owns them, and drops its own block when it finds yours.
-
-`herdr config check` has to print `config: ok` before you go on.
-
-Second, herdr-radar's own settings, guarded the same way. The plugin's settings popup is the only
-other writer of this file, so one that exists holds choices you made there:
-
-```sh
-dir="$(herdr plugin config-dir hhdebb.herdr-radar)"
-if [ -e "$dir/config.toml" ]; then
-  echo "$dir/config.toml exists: merge by hand"
-else
-  mkdir -p "$dir" && cp herdr/plugins/hhdebb.herdr-radar/config.toml "$dir/" && echo "copied"
-fi
-```
-
-To merge, set each key from the repo's file in place. A comment goes on a line of its own: the
-popup rewrites every key line it saves, and drops a comment at the end of one.
-
-Third, make it live. The reload picks up Herdr's settings. `configure` writes herdr-radar's three
-blocks, and has to be run once by hand: the plugin's first start skips them for good if `[ui]` was
-missing then — see [the trap](agent-tooling.md#herdr-plugins). `state-restart` restarts only the
-plugin's own process, which reads its settings file when it starts. Nothing in your panes is
-touched:
-
-```sh
-herdr server reload-config
-herdr plugin action invoke hhdebb.herdr-radar.configure
-herdr plugin action invoke hhdebb.herdr-radar.state-restart
-```
-
-Fourth, the agent side of notifications. The integration, but only for an agent you launched for
-the first time *after* running step 1 (`setup.sh` registers it for every agent whose config
-directory already existed):
-
-```sh
-herdr integration install claude
-```
-
-Then Claude Code's own notification channel, left enabled so the same agent still notifies
-correctly on the days you run it outside Herdr. `iterm2_with_bell` emits the OSC 9 sequence Ghostty
-turns into a banner *and* a terminal bell — the bell is what a terminal that never parses OSC 9,
-such as Zed's Terminal Threads, keys its "agent finished" popup on. In Ghostty the bell only
-adds a Dock bounce and a 🔔 tab marker (tunable via `bell-features`):
+**Do this.** First, Claude Code's notification channel. `iterm2_with_bell` emits the OSC 9 sequence
+Ghostty turns into a notification *and* a terminal bell, for terminals that never parse OSC 9:
 
 ```sh
 mkdir -p ~/.claude
@@ -447,181 +357,69 @@ mkdir -p ~/.claude
 ```
 
 If `~/.claude/settings.json` already exists, add `"preferredNotifChannel": "iterm2_with_bell"` to
-its top-level object by hand and leave everything else alone — including the `SessionStart` hook
-Herdr put there.
+its top-level object by hand and leave everything else alone.
 
-**Or hand it to an agent.** Paste this into a coding agent started in the repository. It points the
-agent at the parts above rather than repeating them, so the two cannot drift apart:
-
-```text
-Apply this repository's Herdr configuration to this Mac. Follow parts one to three of step 3 in
-docs/manual-setup.md, from the repository root, and do nothing that step does not describe.
-
-- Where a destination file already holds settings, merge by the rules written in that step.
-  Never replace such a file, and copy it to ~/.dotfiles-backup/ before you change it.
-- Leave every herdr-radar block, and name and auto_switch under [theme], exactly as they are.
-- Do not stop the Herdr server or kill Herdr: that ends every program in every pane, possibly
-  including you.
-- Finish with the step's Verify section, and report each key you added or changed, by file.
-```
-
-**Verify.**
-
-```sh
-herdr config check
-grep -c '^# >>> herdr-radar' ~/.config/herdr/config.toml
-diff -B -I '^[[:space:]]*#' \
-  <(sed -E -e '/^# >>> herdr-radar/,/^# <<< herdr-radar/d' -e '/^(name|auto_switch) = /d' \
-  ~/.config/herdr/config.toml) herdr/config.toml
-diff "$(herdr plugin config-dir hhdebb.herdr-radar)/config.toml" \
-  herdr/plugins/hhdebb.herdr-radar/config.toml
-grep -o '"preferredNotifChannel": *"[^"]*"' ~/.claude/settings.json
-```
-
-```
-config: ok
-3
-"preferredNotifChannel": "iterm2_with_bell"
-```
-
-The `3` counts herdr-radar's blocks: tab bar, theme and sidebar. After a copy the two `diff`s print
-nothing. The first compares your file with the repo's, leaving out comments, blank lines,
-herdr-radar's blocks and its two `[theme]` keys: a line marked `>` is a repo setting your file
-lacks, one marked `<` is a setting of your own. Run it again whenever `herdr/config.toml` changes;
-its `>` lines are the merge to do.
-
-In Herdr, the sidebar's Agents list now groups agents under their workspace, each with its
-vendor's logo. If the logos come out as boxes, open a new Ghostty window, and restart Ghostty if
-they stay that way: a newly installed font reaches new windows, not the ones already open.
-
-Then the live test for notifications:
-
-```sh
-herdr notification show "test" --body "hello" --sound done
-```
-
-A notification appears carrying your terminal's icon; until step 4 is done it leaves again after a
-few seconds. If nothing appears at all, do step 4. If the icon is a script or scroll and clicking it
-opens Finder, `terminal-notifier` is missing — go back to step 1.
-
-**Undo.**
-
-```sh
-herdr plugin action invoke hhdebb.herdr-radar.unconfigure   # its blocks out, [theme] restored
-cp -p ~/.dotfiles-backup/config-herdr-config.toml ~/.config/herdr/config.toml
-rm "$(herdr plugin config-dir hhdebb.herdr-radar)/config.toml"
-herdr server reload-config
-herdr integration uninstall claude   # only if you ran the install above
-```
-
-If the snapshot loop reported `~/.config/herdr/config.toml` absent, delete it instead of restoring
-it. If it saved herdr-radar's settings file, restore
-`~/.dotfiles-backup/config-herdr-plugins-config-hhdebb.herdr-radar-config.toml` instead of deleting
-it. Then remove the `"preferredNotifChannel"` key from `~/.claude/settings.json`, or restore
-`~/.dotfiles-backup/claude-settings.json`.
-
-**Why it works this way.** Herdr has no include directive, and its config file has two other
-writers, Herdr's own settings panel and herdr-radar, so no script here writes it; see
-[ADR 0013](decisions/0013-apply-the-herdr-config-by-hand.md). How the plugin is pinned and kept
-current: [Herdr plugins](agent-tooling.md#herdr-plugins). Herdr owns the PTY, so the notification
-escape sequence your agent emits never reaches the terminal and `delivery = "system"` is what
-replaces it — see [The four delivery modes](herdr-notifications.md#the-four-delivery-modes).
-
----
-
-## 4. Allow notifications and make them stay on screen
-
-**What you get.** The notifications from step 3 actually appear, and they stay on screen until you
-dismiss them instead of leaving after a few seconds. Until the first toggle is on, everything is
-configured correctly and nothing shows up; until the second, a banner shows and is gone before you
-look up. Both are the most confusing failures in this guide.
-
-**Do this.**
-
-```sh
-open "x-apple.systempreferences:com.apple.Notifications-Settings.extension"
-```
-
-Find **terminal-notifier** in the application list, turn **Allow Notifications** on, and set
-**Alert style** to **Persistent** (older macOS versions call it **Alerts**). Then do both for
-**Ghostty**, which is the sender on the days you run an agent outside Herdr.
-
-An entry only appears once the app has tried to notify at least once. If `terminal-notifier` is
-missing, run the live test from step 3 and look again; if Ghostty is missing, run this in a Ghostty
-pane that is not inside Herdr, switch to another app for a moment, and look again:
+Then the macOS permission. An app is listed only once it has tried to notify, so run this in a
+Ghostty window and switch to another app straight away:
 
 ```sh
 sleep 3; printf '\e]9;dotfiles\a'
 ```
 
+Open the settings pane, find **Ghostty** in the application list, turn **Allow Notifications** on,
+and set **Alert style** to **Persistent** (older macOS versions call it **Alerts**):
+
+```sh
+open "x-apple.systempreferences:com.apple.Notifications-Settings.extension"
+```
+
 **Verify.**
 
 ```sh
-terminal-notifier -diagnose | grep -E 'authorization|alert style'
-terminal-notifier -title "dotfiles" -message "notification permission check"
+grep -o '"preferredNotifChannel": *"[^"]*"' ~/.claude/settings.json
 ```
 
 ```
-  authorization       authorized
-  alert style         alerts (stay until dismissed)
+"preferredNotifChannel": "iterm2_with_bell"
 ```
 
-The notification is the output — the terminal is not where to look. It stays in the corner of the
-screen until you dismiss it. No notification means the permission is still off; one that leaves on
-its own means the style is still Temporary, and the diagnose line still says `banners`.
+Then run the `sleep 3` line from above again and switch away. A notification reading
+`dotfiles` appears and stays until you dismiss it. None at all means the permission is still off;
+one that leaves on its own means the style is still Temporary.
 
-**Undo.** Set **Alert style** back to **Temporary**, or turn **Allow Notifications** off, in the
-same pane.
+**Undo.** Remove the `"preferredNotifChannel"` key from `~/.claude/settings.json`, or restore
+`~/.dotfiles-backup/claude-settings.json`. Set **Alert style** back to **Temporary**, or turn
+**Allow Notifications** off, in the same pane.
 
-**Why it works this way.** Herdr posts through `terminal-notifier` so the notification gets the
-right icon and click target, which is why the permission and the style macOS asks about are
-`terminal-notifier`'s rather than Herdr's — see
-[Why terminal-notifier is not optional](herdr-notifications.md#why-terminal-notifier-is-not-optional-in-practice).
-The style itself is a per-app choice macOS keeps in a private preference file, which is why no
-installer sets it — see
-[Making a notification stay on screen](herdr-notifications.md#making-a-notification-stay-on-screen).
+**Why it works this way.** One agent setting serves every host, and macOS keeps the alert style in
+a private preference file no installer should write — see
+[Agent notifications](agent-notifications.md).
 
 ---
 
-## 5. Known collisions to check
+## 4. Known collision to check
 
-Conditional. Do each of these only if its check fires. `setup.sh` detects the first and warns;
-neither touches a file this repo manages, which is why neither is fixed for you.
+Conditional. Do this only if its check fires. `setup.sh` detects it and warns; the file is not one
+this repo manages, which is why it is not fixed for you.
 
-**What you get.** `agy` runs the Homebrew-managed binary rather than a stale standalone copy, and a
-Grok pane inside Herdr fires one set of agent hooks instead of two.
+**What you get.** `agy` runs the Homebrew-managed binary rather than a stale standalone copy.
 
-**Do this.** The `agy` PATH shadow first — `~/.local/bin` precedes Homebrew on `$PATH`, so a binary
-left there by Google's standalone installer wins:
+**Do this.** `~/.local/bin` precedes Homebrew on `$PATH`, so a binary left there by Google's
+standalone installer wins:
 
 ```sh
 command -v agy                                 # a path under ~/.local/bin means the shadow is live
 mv ~/.local/bin/agy ~/.dotfiles-backup/agy     # move rather than delete: it is not ours to replace
 ```
 
-Then Grok's Claude hook compatibility — Grok reads `~/.claude/settings.json` as an always-on hook
-source, so once Herdr's `claude` integration exists a Grok pane fires Claude's hook alongside its
-own:
-
-```sh
-mkdir -p ~/.grok
-cat >> ~/.grok/config.toml <<'EOF'
-[compat.claude]
-hooks = false
-EOF
-```
-
 **Verify.**
 
 ```sh
 command -v agy
-grep -A 1 '^\[compat\.claude\]' ~/.grok/config.toml
 ```
 
 ```
 /opt/homebrew/bin/agy
-[compat.claude]
-hooks = false
 ```
 
 **Undo.**
@@ -630,17 +428,13 @@ hooks = false
 mv ~/.dotfiles-backup/agy ~/.local/bin/agy   # put the standalone binary back
 ```
 
-Then delete the `[compat.claude]` block you appended, or restore
-`~/.dotfiles-backup/grok-config.toml`.
-
-**Why it works this way.** Both are collisions with software this repo does not own, so it reports
-them instead of acting — see
-[Machine-state collisions to expect](agent-tooling.md#machine-state-collisions-to-expect) and
-[Grok's Claude hook collision](agent-tooling.md#2-groks-claude-compatibility-hook-collision).
+**Why it works this way.** It is a collision with software this repo does not own, so it is
+reported instead of acted on — see
+[Machine-state collisions to expect](agent-tooling.md#machine-state-collisions-to-expect).
 
 ---
 
-## 6. Run containers with Colima
+## 5. Run containers with Colima
 
 **What you get.** `docker`, `docker compose` and `docker buildx` working against Colima's Linux VM,
 sized for several Compose stacks at once, with file watchers inside containers seeing the edits
@@ -733,10 +527,9 @@ The rest stays, and stays here:
 |---|---|
 | [1. Install the tools and place configs](#1-install-the-tools-and-place-configs) | the two-script split: `setup.sh` needs the network, `install.sh` may not |
 | [2. Install and authenticate the coding agents](#2-install-and-authenticate-the-coding-agents) | interactive OAuth; nothing types a password into a browser for you |
-| [3. Configure Herdr](#3-configure-herdr) | Herdr's config file is also written by Herdr and herdr-radar; kept in `herdr/` and applied by hand per ADR 0013 |
-| [4. Allow notifications and make them stay on screen](#4-allow-notifications-and-make-them-stay-on-screen) | two GUI toggles only you can flip |
-| [5. Known collisions to check](#5-known-collisions-to-check) | detection is automatable; the remedy edits files this repo does not manage |
-| [6. Run containers with Colima](#6-run-containers-with-colima) | the VM's size is a choice per machine; Colima's config is unmanaged per ADR 0005, and `config.json` is Docker's own |
+| [3. Turn on agent notifications](#3-turn-on-agent-notifications) | `~/.claude/settings.json` is Claude Code's own file, and the rest is two GUI toggles only you can flip |
+| [4. Known collision to check](#4-known-collision-to-check) | detection is automatable; the remedy moves a file this repo does not manage |
+| [5. Run containers with Colima](#5-run-containers-with-colima) | the VM's size is a choice per machine; Colima's config is unmanaged per ADR 0005, and `config.json` is Docker's own |
 
 One rule outlives the prune: **a command that writes to `$HOME` appears exactly once in this
 repository.** If a procedure ever comes back out of `install.sh`, it comes back to this file — not
