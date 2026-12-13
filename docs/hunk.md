@@ -3,7 +3,7 @@
 How [hunk](https://hunk.dev) is configured here, why its configuration is the one file in this
 repository that gets copied rather than included, and the two traps that follow from that.
 
-Verified against **hunk 0.22.0** and **Herdr** in **Ghostty 1.3.1** on macOS 26.
+Verified against **hunk 0.22.0** in **Ghostty 1.3.1** on macOS 26.
 
 ## What you get
 

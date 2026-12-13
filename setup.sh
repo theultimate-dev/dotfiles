@@ -64,12 +64,14 @@ fi
 # the terminal did not install, which macOS gates behind the App Management
 # permission, may need sudo when the files belong to another user, and on a
 # refused permission ends with Homebrew deleting the app while rolling back.
-# Ghostty's cask only links man pages and completions out of the bundle, but
-# the skip is the default for every app cask listed here, present or future.
+# Ghostty's cask only links man pages and completions out of the bundle, while
+# Herdr's has a `binary` stanza pointing into it; the skip is the default for
+# every app cask listed here, present or future.
 # --adopt opts in after probing the permission, before brew bundle can reach
 # the destructive path.
 # See docs/agent-tooling.md, "Apps you installed before Homebrew did".
-CASK_APPS='ghostty:Ghostty.app'
+CASK_APPS='ghostty:Ghostty.app
+herdr-app:Herdr.app'
 
 CASKROOM="$(brew --prefix)/Caskroom"
 UNMANAGED_TOKENS=""
@@ -170,84 +172,6 @@ if command -v ya >/dev/null 2>&1; then
   fi
 else
   warn "ya not found on PATH (did the Brewfile step install yazi?) — skipping Yazi plugins"
-fi
-
-# ── python3 check ─────────────────────────────────────────────────────────
-step "python3 check"
-if ! command -v python3 >/dev/null 2>&1; then
-  warn "python3 not found on PATH. Herdr agent integrations require python3 at runtime to execute their hooks."
-else
-  echo "python3 found ($(python3 --version))"
-fi
-
-# ── Herdr integrations ───────────────────────────────────────────────────
-step "Herdr integrations"
-if command -v herdr >/dev/null 2>&1; then
-  HERDR_STATUS="$(herdr integration status 2>/dev/null || true)"
-  HERDR_INTEGRATIONS="claude:.claude codex:.codex antigravity-cli:.gemini/config grok:.grok"
-
-  for entry in $HERDR_INTEGRATIONS; do
-    id="${entry%%:*}"
-    dir="${entry#*:}"
-
-    if [ ! -d "$HOME/$dir" ]; then
-      echo "$id: skipped (~/$dir does not exist; launch $id once, then re-run setup.sh)"
-      continue
-    fi
-
-    if echo "$HERDR_STATUS" | grep -q "^${id}: current"; then
-      echo "$id: already current"
-    else
-      echo "$id: installing integration"
-      herdr integration install "$id" || warn "failed to install integration: $id"
-    fi
-  done
-else
-  warn "herdr not found on PATH — skipping integrations"
-fi
-
-# ── Herdr plugins ────────────────────────────────────────────────────────
-step "Herdr plugins"
-# Each plugin is pinned in herdr/plugins.txt to a tag and the commit it points
-# at. One already installed at that commit is left alone; anything else is
-# installed, or reinstalled, at the tag. A running Herdr keeps the old version
-# of a plugin until it restarts. See docs/agent-tooling.md, "Herdr plugins".
-#
-# The commit comes from the JSON listing. The plain `herdr plugin list` shows
-# the ref an install asked for, so a plugin installed at a tag reads as
-# `@v1.5.0` there and never matches a commit. The list is read on fd 3 so that
-# herdr cannot consume the loop's input.
-#
-# The repository goes before the options: Herdr 0.9.0, the oldest the pinned
-# plugins support, rejects `--yes --ref <tag>` ahead of it as a usage error.
-if command -v herdr >/dev/null 2>&1; then
-  command -v node >/dev/null 2>&1 \
-    || warn "node not found on PATH. The pinned Herdr plugins run on Node 18 or newer."
-
-  while read -r id source tag commit <&3; do
-    case "$id" in ''|'#'*) continue ;; esac
-
-    PLUGIN_JSON="$(herdr plugin list --plugin "$id" --json 2>/dev/null || true)"
-    case "$PLUGIN_JSON" in
-      *"\"resolved_commit\":\"$commit\""*)
-        echo "$id: already at $tag"
-        continue
-        ;;
-    esac
-
-    echo "$id: installing $source@$tag"
-    if ! herdr plugin install "$source" --ref "$tag" --yes; then
-      warn "failed to install plugin: $id"
-      continue
-    fi
-    PLUGIN_JSON="$(herdr plugin list --plugin "$id" --json 2>/dev/null || true)"
-    case "$PLUGIN_JSON" in
-      *"\"resolved_commit\":\"$commit\""*) ;;
-      *) warn "$id: $tag no longer points at the pinned commit; check upstream first" ;;
-    esac
-  done 3< "$DOTFILES/herdr/plugins.txt"
-else
-  warn "herdr not found on PATH — skipping plugins"
 fi
 
 # ── Post-install notes ────────────────────────────────────────────────────

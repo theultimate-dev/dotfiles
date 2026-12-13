@@ -4,7 +4,7 @@ How developer tools, terminal emulators, and coding agent CLIs are installed and
 under this dotfiles repository.
 
 This covers the rationale behind package management choices in `Brewfile`, the mechanics of
-`setup.sh`, and the integration layer with [Herdr](https://herdr.dev).
+`setup.sh`, and how [Herdr](https://herdr.dev) fits in.
 
 ## The delivery model: Homebrew as the single installer
 
@@ -13,8 +13,7 @@ Every daily tool in this repository is delivered via Homebrew:
 - **Terminal emulator:** [Ghostty](https://ghostty.org).
 - **Editor:** [micro](https://micro-editor.github.io) in the terminal, for quick edits next to a
   running agent.
-- **Terminal multiplexer & notifier:** [Herdr](https://herdr.dev) and
-  [`terminal-notifier`](https://github.com/julienXX/terminal-notifier).
+- **Desktop app for running agents:** [Herdr](https://herdr.dev), from the `herdr-app` cask.
 - **Coding agent CLIs:** [OpenAI Codex](https://github.com/openai/codex),
   [Google Antigravity CLI](https://antigravity.google/product/antigravity-cli), and
   [xAI Grok Build](https://x.ai/build).
@@ -23,19 +22,21 @@ This covers tool *installation* only. Configuration placement belongs to `instal
 strictly separated per `AGENTS.md`. Shell add-ons (Oh My Zsh, plugins) and versioned runtimes
 (asdf, pnpm) will arrive alongside their respective config ports.
 
-### Two intentional deviations from vendor install channels
+### Three intentional deviations from vendor install channels
 
-Five of the seven tools explicitly document Homebrew as a supported or primary installation
-channel. Two do not:
+Most of these vendors document Homebrew as a supported or primary installation channel. Three do
+not:
 
 1. **`antigravity-cli` (Google Antigravity CLI):** Vendor documentation promotes an interactive
    curl-to-sh script.
 2. **`grok-build` (xAI Grok Build):** Vendor documentation provides a curl download command for a
    tarball or standalone binary.
+3. **`herdr-app` (Herdr):** The download page offers a disk image and a curl-to-sh script.
 
-We deliberately install both via their Homebrew casks (`cask "antigravity-cli"` and
-`cask "grok-build"`). The casks download the vendors' own signed artifacts directly from official
-vendor releases, pinned by cryptographic SHA-256 digests in `homebrew-cask`.
+We deliberately install all three via their Homebrew casks (`cask "antigravity-cli"`,
+`cask "grok-build"` and `cask "herdr-app"`). The casks download the vendors' own signed
+artifacts directly from official vendor releases, pinned by cryptographic SHA-256 digests in
+`homebrew-cask`.
 
 ### Why vendor curl installers were rejected
 
@@ -75,25 +76,27 @@ Homebrew casks avoid these pathologies by isolating downloads, staging applicati
 
 Rule #1 states: **Nothing in this repo ever creates a symlink in `$HOME`.**
 
-While the `ghostty` and CLI casks internally make extensive use of symbolic links, **none of
+While the app and CLI casks internally make extensive use of symbolic links, **none of
 those links reside in `$HOME`**:
 
-- The application resides in `/Applications/Ghostty.app`.
-- CLI binaries link into `/opt/homebrew/bin/` (e.g., `codex`, `agy`, `grok`,
-  `terminal-notifier`).
+- The applications reside in `/Applications/Ghostty.app` and `/Applications/Herdr.app`.
+- CLI binaries link into `/opt/homebrew/bin/` (e.g., `codex`, `agy`, `grok`, `herdr-app`).
 - Manual pages link into `/opt/homebrew/share/man/`.
 - Shell completions link into Homebrew's shared site-functions (within `/opt/homebrew/share/zsh`).
 - Caskroom versions link under `/opt/homebrew/Caskroom/`.
 
-Homebrew's internal hierarchy remains strictly contained outside `$HOME`. No symlink touches your
-user profile.
+Homebrew's internal hierarchy remains strictly contained outside `$HOME`.
+
+**Herdr makes links of its own.** On launch the app creates or repairs `~/.local/bin/herdr-app`,
+and its engine, herdr-core, is linked there as `hc` and `herdr-core`. Those are the app's doing
+wherever you installed it from; nothing in this repository creates, checks or removes them.
 
 ---
 
 ## `auto_updates` casks: installer-of-record, not version manager
 
-One cask declared in `Brewfile`, `ghostty`, is declared with `auto_updates true` in Homebrew
-Cask. `antigravity-cli` is not: its cask disables the CLI's own self-updating, so Homebrew
+Two casks in the `Brewfile`, `ghostty` and `herdr-app`, are declared with `auto_updates true` in
+Homebrew Cask. `antigravity-cli` is not: its cask disables the CLI's own self-updating, so Homebrew
 upgrades it like any other cask.
 
 For such a cask, **Homebrew serves as the installer-of-record, not the ongoing version
@@ -125,152 +128,37 @@ damaging local application state.
 default (unless `--no-upgrade` or `HOMEBREW_BUNDLE_NO_UPGRADE` is set).
 
 Therefore, running `setup.sh` again on an existing installation is **convergent, not inert**. It
-ensures new tools added to `Brewfile` are pulled down, verifies that Herdr integrations remain
-current, moves Herdr plugins to the versions pinned in the repo, and reports any application it
-finds installed outside Homebrew — see
+ensures new tools added to `Brewfile` are pulled down, and reports any application it finds
+installed outside Homebrew — see
 [Apps you installed before Homebrew did](#apps-you-installed-before-homebrew-did).
 
 ---
 
-## Herdr agent integrations
+## Herdr: the desktop app, not the TUI
 
-[Herdr](https://herdr.dev) provides deeper multiplexer support for running coding agents.
-`setup.sh` configures native integrations for the supported toolset:
+Two programs share the name. This repository installs the **desktop app**, `cask "herdr-app"`. The
+`herdr` formula is the **TUI**, the older terminal multiplexer. They are separate programs with
+separate servers and separate configuration, and an agent started in one does not appear in the
+other.
 
-```bash
-HERDR_INTEGRATIONS="claude:.claude codex:.codex antigravity-cli:.gemini/config grok:.grok"
-```
+| | Desktop app | TUI |
+|---|---|---|
+| Homebrew name | `herdr-app` (cask) | `herdr` (formula) |
+| Commands | `herdr-app`, `hc` | `herdr` |
+| Configuration | `~/.config/herdr-app/` | `~/.config/herdr/` |
+| How it learns an agent's state | the agent reports it, through OSC 7501 | it reads the agent's screen |
 
-| Agent | Herdr Id | Precondition Directory | What Herdr Writes |
-|---|---|---|---|
-| Claude Code | `claude` | `~/.claude/` | `~/.claude/hooks/herdr-agent-state.sh`, `~/.claude/settings.json` |
-| OpenAI Codex | `codex` | `~/.codex/` | `~/.codex/herdr-agent-state.sh`, `~/.codex/hooks.json` |
-| Google Antigravity | `antigravity-cli` | `~/.gemini/config/` | `~/.gemini/config/hooks/herdr-agent-state.sh` |
-| xAI Grok Build | `grok` | `~/.grok/` | `~/.grok/hooks/herdr-agent-state.sh` |
+**Nothing is installed on Herdr's behalf.** The TUI needed a hook in each agent's configuration, a
+sidebar plugin and `terminal-notifier` to be useful. The desktop app has the sidebar, sounds and
+toasts built in and takes an agent's state from the agent itself, so `setup.sh` registers no hooks
+and installs no plugins.
 
-### Scope of the integration promise
-
-It is vital to understand what these integrations provide and what they do not:
-
-- **What they provide:** **Session identity.** The hook scripts emit session metadata (`session_id`,
-  session resume tokens, and directory context), allowing Herdr to maintain pane continuity across
-  server restarts and power commands like `grok --resume <id>`.
-- **What they do NOT provide:** **Lifecycle state.** Whether an agent is actively working, idle, or
-  waiting for user confirmation is still derived from Herdr's own terminal screen detection and PTY
-  heuristics.
-
-### Prerequisites and idempotency
-
-- **Config directory precondition:** Herdr requires the agent's configuration directory to exist
-  before installing hooks; it does not recursively create missing parent directories. If an agent
-  has never been run (e.g. `~/.grok` on a fresh setup), `setup.sh` skips the integration and prints
-  a notice to launch the agent once and re-run.
-- **Idempotency against shared JSON:** Upstream Herdr does not guarantee deduplicated insertion
-  when merging hooks into shared configuration files (`~/.claude/settings.json`,
-  `~/.codex/hooks.json`). `setup.sh` guards updates by checking whether
-  the agent is already marked `current` in `herdr integration status`. If current, the install step
-  is skipped entirely.
-- **No background service side-effect:** `setup.sh` does not run `brew services start herdr`.
-  Herdr spawns its own server on invocation; running launchd daemons behind the scenes is an
-  unwanted side-effect for an installation script.
-
-### Herdr plugins
-
-`setup.sh` also installs the Herdr plugins pinned in [`herdr/plugins.txt`](../herdr/plugins.txt):
-one per line, as plugin id, GitHub source, release tag, and the commit that tag points at.
-
-```text
-hhdebb.herdr-radar hhdebb/herdr-radar v1.5.0 79a81bbddc017a4349713e282b1a01ee360c46de
-```
-
-The one there today is [herdr-radar](https://github.com/hhdebb/herdr-radar), which turns Herdr's
-sidebar into a list you can read at a glance: who is working, who is waiting on you, who went
-quiet. Its own settings are tracked in `herdr/plugins/hhdebb.herdr-radar/config.toml`. That file
-and [`herdr/config.toml`](../herdr/config.toml) reach a Mac by hand or through a coding agent, never
-through a script — see [step 3 of the manual setup](manual-setup.md#3-configure-herdr), and
-[ADR 0013](decisions/0013-apply-the-herdr-config-by-hand.md) for why.
-
-- **Converging on the pin:** a plugin that `herdr plugin list` already shows at the pinned commit is
-  left alone, enabled or not. Anything else is installed with `herdr plugin install <owner/repo>
-  --ref <tag> --yes`, and `setup.sh` warns when the tag now resolves to a different commit. A tag
-  that moved after it was pinned is worth a look before you trust it. The repository goes first:
-  Herdr 0.9.0 rejects the options ahead of it as a usage error, although its `--help` lists them
-  there; 0.9.5 accepts either order.
-- **Bumps:** [Renovate](https://docs.renovatebot.com) opens a pull request when a pinned plugin
-  publishes a newer tag, changing the tag and the commit together. `renovate.json` limits it to
-  this one file; Dependabot keeps the GitHub Actions, and cannot take this over, because it reads
-  package manifests rather than a pin in a plain file. A plugin upgrade is user-facing, so the pull
-  request needs a `CHANGELOG.md` entry before it is merged. To bump by hand, take both values from
-  `git ls-remote --tags https://github.com/<owner>/<repo>`; for an annotated tag the commit is the
-  one on the `^{}` line, not the tag object above it.
-- **A running Herdr keeps the old version** of a plugin until Herdr restarts. herdr-radar can
-  switch without ending anything running in your panes: its `state-restart` action restarts only
-  its own process, the way part three of [step 3](manual-setup.md#3-configure-herdr) runs it.
-- **Node, not Python:** the pinned plugins run on Node 18 or newer, which this repository does not
-  install yet. `setup.sh` warns when `node` is missing from `PATH`.
-
-**herdr-radar fails silently without a bare `[ui]` table.** On its first start it writes three
-marker-fenced blocks into `~/.config/herdr/config.toml`: the tab bar, the theme, and the sidebar
-rows. If that file has no `[ui]` header line, it refuses, says so in a notification that is easy
-to miss, and still records its first-run setup as done. No later start retries, so the sidebar
-stays Herdr's own and nothing says why. [`herdr/config.toml`](../herdr/config.toml) carries the
-`[ui]` line; with it in place, the plugin's `configure` action writes the blocks, which part three
-of [step 3](manual-setup.md#3-configure-herdr) runs once for exactly this reason.
-
-**What herdr-radar writes outside Herdr's own directories:** its icon font, into
-`~/Library/Fonts`, and a `# >>> herdr-radar font block` of `font-codepoint-map` lines appended to
-every Ghostty config file that already exists, even an empty one: `config` and `config.ghostty`,
-both in `~/.config/ghostty/` and in `~/Library/Application Support/com.mitchellh.ghostty/`. It
-never creates one. In `~/.config/ghostty/config.ghostty`, the stub `install.sh` writes, the
-plugin's block sits below the installer's own; the two coexist, and `./install.sh --check` still
-passes. Because the stub is a real file and not a symlink, the block lands on your machine and
-never in this repository.
-
-**The same block in Application Support makes `./install.sh --check` warn.** If a Ghostty config
-file exists there, even an empty one, the plugin fills it with a copy of the lines the stub already
-carries. Ghostty loads both files, so the mapping is applied twice, which is harmless.
-The installer, which warns about any non-empty file there because a `config-file` line repeated in
-it makes Ghostty report a cycle, then prints `… is non-empty; Ghostty loads it too` and still
-passes. If that file holds nothing but the plugin's block, deleting it silences the warning for
-good: the plugin writes only into files that exist.
-
----
-
-## Two integration traps
-
-### 1. The `python3` runtime gate
-
-Every Herdr hook script begins with:
-
-```sh
-command -v python3 >/dev/null 2>&1 || exit 0
-```
-
-The `herdr` Homebrew formula has **zero dependencies** and does not declare a dependency on Python.
-If `python3` is not on `$PATH`, the hook exits 0 immediately. `herdr integration status` will report
-`current`, yet no identity payloads will ever reach the multiplexer at runtime.
-
-`setup.sh` performs an explicit `python3` presence check and warns if it is missing.
-
-### 2. Grok's Claude compatibility hook collision
-
-Grok Build incorporates Claude Code compatibility by reading `~/.claude/settings.json` as an
-always-on hook source.
-
-Once Herdr's `claude` integration is installed, a Grok pane running inside Herdr parses Claude's
-hook configuration and fires Claude's hook script in addition to its own. This leads to duplicate or
-conflicting agent events.
-
-The mitigation is to disable Claude hook compatibility in Grok's machine configuration:
-
-```toml
-# ~/.grok/config.toml
-[compat.claude]
-hooks = false
-```
-
-Because `~/.grok/config.toml` holds machine-local state and is not managed by this repo, this
-must be applied manually once Grok has been initialized.
+**Its configuration is not managed here.** The app writes into `~/.config/herdr-app` while it runs:
+it rewrites its own reference files on every start, and its settings window saves to
+`settings.json`. That is the case
+[ADR 0005](decisions/0005-install-agent-tooling-without-managing-its-config.md) leaves alone. The
+decision, and what was dropped with the TUI, is in
+[ADR 0015](decisions/0015-replace-the-herdr-tui-with-the-desktop-app.md).
 
 ---
 
@@ -292,8 +180,8 @@ must be applied manually once Grok has been initialized.
 ## Apps you installed before Homebrew did
 
 `setup.sh` looks at every cask in the `Brewfile` that installs an application bundle — today
-only Ghostty — and treats the app as **pre-existing and unmanaged** when the bundle is already in
-`/Applications` but Homebrew has no Caskroom entry for it. Those apps are skipped, through
+Ghostty and Herdr — and treats the app as **pre-existing and unmanaged** when the bundle is already
+in `/Applications` but Homebrew has no Caskroom entry for it. Those apps are skipped, through
 `HOMEBREW_BUNDLE_CASK_SKIP`, and listed. Nothing is adopted unless `setup.sh` is run with
 `--adopt`. The reason is what adoption actually does:
 
@@ -302,9 +190,9 @@ only Ghostty — and treats the app as **pre-existing and unmanaged** when the b
   pointing into the app, onto which Homebrew wrote a Spotlight alternate-name attribute — macOS
   13 and later require the **App Management** privacy permission for a terminal modifying an app
   bundle it did not install, so macOS shows a dialog asking to let the terminal update or delete
-  other applications. Ghostty's cask has no `binary` stanza; it links its man pages and shell
-  completions *out of* the bundle. The skip stays the default all the same, for every app cask
-  this list holds now or later.
+  other applications. Herdr's cask has such a stanza, for `herdr-app`. Ghostty's has none; it
+  links its man pages and shell completions *out of* the bundle. The skip is the default all the
+  same, for every app cask this list holds now or later.
 - The attempt that triggers the dialog fails with `Operation not permitted` whatever you answer;
   Homebrew's own advice is to approve and run the command again. `brew install`, however, treats
   the failure as an install error and rolls back: it copies the app into the Caskroom as a backup,
