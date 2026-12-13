@@ -22,6 +22,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Removed
 
+- Grok Build, xAI's coding agent CLI. The `grok-build` cask is no longer in the `Brewfile`, and the
+  manual setup no longer covers signing in to it. An existing installation is left alone, because
+  `setup.sh` never uninstalls anything. **Upgrade steps:** none required. To remove it, follow
+  [Remove Grok Build from an existing installation](docs/manual-setup.md#remove-grok-build-from-an-existing-installation);
+  skip that if you still use it.
 - Everything that served only the Herdr TUI: the `herdr` formula, the agent hooks `setup.sh`
   registered, the herdr-radar plugin, the tracked configuration in `herdr/`, `terminal-notifier`,
   and Renovate, which only bumped the plugin. The Grok setting that stopped it from firing Claude

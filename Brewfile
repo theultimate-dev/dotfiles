@@ -26,4 +26,3 @@ cask "herdr-app"          # Herdr, the desktop app. NOT brew "herdr" — that is
 
 cask "codex"              # OpenAI Codex CLI. NOT cask "codex-app" (discontinued upstream)
 cask "antigravity-cli"    # the `agy` CLI. NOT cask "antigravity" (app) or "antigravity-ide"
-cask "grok-build"         # xAI's `grok`. NOT brew "grok" — that is an unrelated, deprecated regex tool

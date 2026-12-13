@@ -30,7 +30,7 @@ docs/assets/hero.png and replace this comment with:
   in Ghostty and still rings the bell in a terminal that never parses the notification sequence.
   [Herdr](https://herdr.dev) brings its own sounds and toasts.
 - **One command for the tools** — a `Brewfile` covering Ghostty, Herdr, Yazi, hunk, micro, Leaf,
-  the GitHub CLI, Colima with the Docker CLI, and three coding-agent CLIs, and a `setup.sh` that
+  the GitHub CLI, Colima with the Docker CLI, and two coding-agent CLIs, and a `setup.sh` that
   installs it convergently.
 - **Nothing installed over your own configuration.** Every managed file is reached through the
   tool's own include mechanism, your existing settings are preserved byte for byte, and your git
@@ -91,7 +91,7 @@ to the projects.
 | [micro](https://micro-editor.github.io) | Terminal editor for quick edits beside a running agent. |
 | [Leaf](https://github.com/RivoLink/leaf) | Markdown reader; Yazi's preview and its `.md` opener. |
 | [Claude Code](https://claude.ai/code) | Anthropic's agent CLI. Installed by its own installer, deliberately not through Homebrew. |
-| [Codex](https://github.com/openai/codex), [Antigravity CLI](https://antigravity.google/product/antigravity-cli) (`agy`), [Grok Build](https://x.ai/build) | The other agent CLIs, all from the `Brewfile`. |
+| [Codex](https://github.com/openai/codex), [Antigravity CLI](https://antigravity.google/product/antigravity-cli) (`agy`) | The other agent CLIs, both from the `Brewfile`. |
 | [GitHub CLI](https://cli.github.com) | Feeds a pull request into hunk for review. |
 | [Colima](https://colima.run) | Docker's engine in a Lima VM, driven by the `docker` CLI with Compose and Buildx — no Docker Desktop. Installed and started by hand; not configured here. |
 

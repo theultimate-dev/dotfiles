@@ -292,12 +292,61 @@ vendor's download. A later `setup.sh` run neither reinstalls the casks nor re-re
 integration, so these steps are the whole undo. Settings removed with `--zap` come back only from
 the Trash, or from a backup of your own.
 
+### Remove Grok Build from an existing installation
+
+The `grok-build` cask is no longer in the `Brewfile`. `setup.sh` never uninstalls anything, so a Mac
+set up before that change keeps Grok Build until you remove it here. This is optional, and nothing
+else in this guide depends on it.
+
+**Do this.** First, check that Homebrew manages it on this Mac:
+
+```sh
+brew list --cask | grep -x grok-build
+```
+
+If that prints nothing, there is no cask to remove: skip the rest. A `grok` you installed another
+way is not this repository's to remove.
+
+If you want Grok's login gone as well, look for a sign-out in `grok` itself before uninstalling.
+Where that login is stored has not been checked here, so do not count on the uninstall to clear it.
+If you still have the Herdr TUI, run `herdr integration uninstall grok` too: an earlier `setup.sh`
+may have registered its hook in `~/.grok`. The Herdr desktop app has no such hook.
+
+Then quit any running `grok` and remove the cask:
+
+```sh
+brew uninstall --cask grok-build
+```
+
+That removes the `grok`, `agent` and `agent-host` commands and Grok's shell completions. It leaves
+`~/.grok` alone, and `--zap` would too: for this cask it deletes that folder only when it is already
+empty. If the folder is still there, look through it before you move it to the Trash.
+
+**Verify.** In a new shell, both commands print nothing:
+
+```sh
+brew list --cask | grep -x grok-build
+command -v grok
+```
+
+If the second still prints a path, that `grok` did not come from this cask.
+
+**Undo.** Reinstall the cask, then start `grok` and sign in again if it asks:
+
+```sh
+brew install --cask grok-build
+```
+
+If you removed the Herdr TUI's hook, `herdr integration install grok` puts it back. A later
+`setup.sh` run restores neither. A `~/.grok` you moved to the Trash comes back only from there, or
+from a backup of your own.
+
 ---
 
 ## 2. Install and authenticate the coding agents
 
-**What you get.** `claude`, `codex`, `grok` and `agy` start straight into their own
-prompt instead of opening a browser or printing a device code.
+**What you get.** `claude`, `codex` and `agy` start straight into their own prompt instead of
+opening a browser or printing a device code.
 
 **Do this.** Claude Code first, because it is the one agent the `Brewfile` does not install: its
 native installer puts the self-updating binary in `~/.local/bin`, and the Homebrew cask would only
@@ -313,12 +362,11 @@ Then the logins, one at a time. Each opens a browser and waits for you to finish
 ```sh
 claude           # Anthropic, browser login
 codex            # OpenAI, browser login
-grok             # xAI, browser login
 agy auth login   # Google, browser login
 ```
 
 Credentials land in each agent's own configuration directory — `~/.claude`, `~/.codex`,
-`~/.grok`, `~/.gemini`. Nothing in this repo reads, ships, or backs them up.
+`~/.gemini`. Nothing in this repo reads, ships, or backs them up.
 
 **Verify.** Start each one again:
 
@@ -331,7 +379,7 @@ it is not signed in, that agent still needs this step. There is no scriptable ch
 is what the program does on screen.
 
 **Undo.** Use the agent's own sign-out subcommand where it has one — `claude auth logout`,
-`agy auth --help`, and the equivalent for the others, will say. Failing that, quit the agent and
+`agy auth --help`, and the equivalent for Codex, will say. Failing that, quit the agent and
 delete the credential file its login created in the directory listed above, then revoke the session
 at the provider. Claude Code itself is removed by deleting `~/.local/bin/claude` and
 `~/.local/share/claude`.
